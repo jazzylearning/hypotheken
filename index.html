@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZKB Hypothekenmarkt Kanton Zürich – Rechner & Prognose</title>
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@latest/dist/full.min.css" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@latest"></script>
+    <style>
+        :root {
+            --zkb-blue: #003B7E;
+            --zkb-light: #E8F0FE;
+            --zkb-accent: #0066CC;
+            --zkb-green: #16A34A;
+            --zkb-red: #DC2626;
+        }
+        body { font-family: 'Segoe UI', system-ui, sans-serif; background: #f0f4f8; }
+        .zkb-gradient { background: linear-gradient(135deg, var(--zkb-blue), #005bb5); }
+        .card-hover { transition: all 0.3s ease; }
+        .card-hover:hover { transform: translateY(-4px); box-shadow: 0 12px 40px rgba(0,59,126,0.15); }
+        .rate-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
+        .rate-best { background: #dcfce7; color: #166534; }
+        .rate-mid { background: #fef9c3; color: #854d0e; }
+        .rate-high { background: #fee2e2; color: #991b1b; }
+        .tab-active { border-bottom: 3px solid var(--zkb-accent); color: var(--zkb-blue); font-weight: 700; }
+        .input-zkb:focus { border-color: var(--zkb-accent); box-shadow: 0 0 0 3px rgba(0,102,204,0.15); }
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-in { animation: fadeInUp 0.5s ease forwards; }
+        .slider-zkb::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: var(--zkb-accent); cursor: pointer; border: 3px solid white; box-shadow: 0 2px 6px rgba(0,0,0,0.2); }
+        .slider-zkb { -webkit-appearance: none; height: 6px; border-radius: 3px; background: #cbd5e1; outline: none; }
+        @media print { .no-print { display: none !important; } }
+    </style>
+</head>
+<body class="min-h-screen">
+
+<!-- HEADER -->
+<header class="zkb-gradient text-white shadow-xl">
+    <div class="max-w-7xl mx-auto px-4 py-6">
+        <div class="flex flex-col md:flex-row items-center justify-between gap-4">
+            <div>
+                <div class="flex items-center gap-3 mb-2">
+                    <div class="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center text-2xl font-bold">ZH</div>
+                    <div>
+                        <h1 class="text-2xl md:text-3xl font-bold">Hypothekenmarkt Kanton Zürich</h1>
+                        <p class="text-blue-200 text-sm">ZKB Hypotheken – Rechner, Vergleich & Prognose</p>
+                    </div>
+                </div>
+            </div>
+            <div class="flex gap-3 text-sm">
+                <div class="bg-white/10 rounded-lg px-4 py-2 text-center">
+                    <div class="text-blue-200 text-xs">SNB Leitzins</div>
+                    <div class="text-xl font-bold">0.00%</div>
+                </div>
+                <div class="bg-white/10 rounded-lg px-4 py-2 text-center">
+                    <div class="text-blue-200 text-xs">SARON</div>
+                    <div class="text-xl font-bold">-0.046%</div>
+                </div>
+                <div class="bg-white/10 rounded-lg px-4 py-2 text-center">
+                    <div class="text-blue-200 text-xs">Datenstand</div>
+                    <div class="text-xl font-bold">23.03.2026</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</header>
+
+<!-- NAVIGATION TABS -->
+<nav class="bg-white shadow-sm sticky top-0 z-50 no-print">
+    <div class="max-w-7xl mx-auto px-4 flex gap-1 overflow-x-auto">
+        <button onclick="showSection('overview')" id="tab-overview" class="px-5 py-4 text-sm font-medium text-gray-600 hover:text-blue-800 border-b-3 border-transparent tab-active transition-all">📊 Marktübersicht</button>
+        <button onclick="showSection('calculator')" id="tab-calculator" class="px-5 py-4 text-sm font-medium text-gray-600 hover:text-blue-800 border-b-3 border-transparent transition-all">🧮 Hypothekenrechner</button>
+        <button onclick="showSection('comparison')" id="tab-comparison" class="px-5 py-4 text-sm font-medium text-gray-600 hover:text-blue-800 border-b-3 border-transparent transition-all">⚖️ Modellvergleich</button>
+        <button onclick="showSection('forecast')" id="tab-forecast" class="px-5 py-4 text-sm font-medium text-gray-600 hover:text-blue-800 border-b-3 border-transparent transition-all">🔮 Prognose-Tool</button>
+        <button onclick="showSection('tragbarkeit')" id="tab-tragbarkeit" class="px-5 py-4 text-sm font-medium text-gray-600 hover:text-blue-800 border-b-3 border-transparent transition-all">🏠 Tragbarkeit</button>
+    </div>
+</nav>
+
+<main class="max-w-7xl mx-auto px-4 py-8">
+
+<!-- ==================== SECTION 1: MARKTÜBERSICHT ==================== -->
+<section id="section-overview" class="animate-in">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <!-- Festhypothek Card -->
+        <div class="bg-white rounded-2xl shadow-lg p-6 card-hover border-t-4 border-blue-600">
+            <div class="flex justify-between items-start mb-4">
+                <div>
+                    <h3 class="font-bold text-gray-800 text-lg">ZKB Festhypothek</h3>
+                    <p class="text-gray-500 text-xs">Fixer Zinssatz, 2–15 Jahre</p>
+                </div>
+                <span class="text-3xl">🏦</span>
+            </div>
+            <div class="space-y-2 text-sm">
+                <div class="flex justify-between"><span class="text-gray-500">2 Jahre</span><span class="font-bold">1.690%</span></div>
+                <div class="flex justify-between"><span class="text-gray-500">5 Jahre</span><span class="font-bold">1.780%</span></div>
+                <div class="flex justify-between"><span class="text-gray-500">10 Jahre</span><span class="font-bold text-blue-700">2.010%</span></div>
+                <div class="flex justify-between"><span class="text-gray-500">15 Jahre</span><span class="font-bold">2.280%</span></div>
+            </div>
+            <div class="mt-4 pt-3 border-t text-xs text-gray-400">Richtwerte, effektiver Zins individuell</div>
+        </div>
+        <!-- Starthypothek Card -->
+        <div class="bg-white rounded-2xl shadow-lg p-6 card-hover border-t-4 border-green-500">
+            <div class="flex justify-between items-start mb-4">
+                <div>
+                    <h3 class="font-bold text-gray-800 text-lg">ZKB Starthypothek</h3>
+                    <p class="text-gray-500 text-xs">Erstfinanzierung, vergünstigter Zins</p>
+                </div>
+                <span class="text-3xl">🌱</span>
+            </div>
+            <div class="space-y-2 text-sm">
+                <div class="flex justify-between"><span class="text-gray-500">2 Jahre</span><span class="font-bold text-green-700">1.315%</span></div>
+                <div class="flex justify-between"><span class="text-gray-500">5 Jahre</span><span class="font-bold text-green-700">1.555%</span></div>
+                <div class="flex justify-between"><span class="text-gray-500">10 Jahre</span><span class="font-bold text-green-700">1.835%</span></div>
+                <div class="flex justify-between"><span class="text-gray-500">15 Jahre</span><span class="font-bold text-green-700">2.122%</span></div>
+            </div>
+            <div class="mt-4 pt-3 border-t text-xs text-gray-400">Reduktion: 1. Jahr -0.5%, 2. Jahr -0.25%, 3.–15. Jahr -0.125%</div>
+        </div>
+        <!-- Umweltdarlehen Card -->
+        <div class="bg-white rounded-2xl shadow-lg p-6 card-hover border-t-4 border-emerald-600">
+            <div class="flex justify-between items-start mb-4">
+                <div>
+                    <h3 class="font-bold text-gray-800 text-lg">ZKB Umweltdarlehen</h3>
+                    <p class="text-gray-500 text-xs">Energieeffizientes Bauen/Renovieren</p>
+                </div>
+                <span class="text-3xl">🌿</span>
+            </div>
+            <div class="space-y-2 text-sm">
+                <div class="flex justify-between"><span class="text-gray-500">2 Jahre</span><span class="font-bold text-emerald-700">0.890%</span></div>
+                <div class="flex justify-between"><span class="text-gray-500">5 Jahre</span><span class="font-bold text-emerald-700">0.980%</span></div>
+                <div class="flex justify-between"><span class="text-gray-500">10 Jahre</span><span class="font-bold text-emerald-700">1.610%</span></div>
+                <div class="flex justify-between"><span class="text-gray-500">15 Jahre</span><span class="font-bold text-emerald-700">2.013%</span></div>
+            </div>
+            <div class="mt-4 pt-3 border-t text-xs text-gray-400">Reduktion: -0.8% in Jahren 1–5 auf Festhypothek</div>
+        </div>
+    </div>
+
+    <!-- SARON Card -->
+    <div class="bg-white rounded-2xl shadow-lg p-6 mb-8 card-hover">
+        <h3 class="font-bold text-gray-800 text-lg mb-4">🔄 ZKB Rollover-Hypothek (SARON)</h3>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div>
+                <p class="text-gray-500 text-sm mb-1">Basiszins</p>
+                <p class="font-mono text-lg">Compounded SARON</p>
+            </div>
+            <div>
+                <p class="text-gray-500 text-sm mb-1">Richtmarge</p>
+                <p class="font-bold text-2xl text-blue-700">+ 1.350%</p>
+            </div>
+            <div>
+                <p class="text-gray-500 text-sm mb-1">Geschätzte Gesamtbelastung (aktuell)</p>
+                <p class="font-bold text-2xl">≈ 1.30%</p>
+                <p class="text-xs text-gray-400">SARON ca. -0.046% + Marge 1.35%</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Full Rate Table -->
+    <div class="bg-white rounded-2xl shadow-lg p-6 overflow-x-auto">
+        <h3 class="font-bold text-gray-800 text-lg mb-4">📋 Vollständige Zinsübersicht ZKB (23.03.2026)</h3>
+        <table class="table table-zebra w-full text-sm">
+            <thead>
+                <tr class="bg-gray-50">
+                    <th class="text-left">Laufzeit</th>
+                    <th class="text-right">Festhypothek</th>
+                    <th class="text-right">Starthypothek</th>
+                    <th class="text-right">Umweltdarlehen</th>
+                    <th class="text-right">Diff. Start vs. Fest</th>
+                </tr>
+            </thead>
+            <tbody id="rateTableBody"></tbody>
+        </table>
+    </div>
+</section>
+
+<!-- ==================== SECTION 2: HYPOTHEKENRECHNER ==================== -->
+<section id="section-calculator" class="hidden animate-in">
+    <div class="grid grid-cols-1 lg:grid-cols-5 gap-8">
+        <!-- Input Panel -->
+        <div class="lg:col-span-2 bg-white rounded-2xl shadow-lg p-6">
+            <h3 class="font-bold text-gray-800 text-xl mb-6">🧮 Hypothekenrechner</h3>
+            
+            <div class="space-y-5">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Kaufpreis der Immobilie</label>
+                    <div class="relative">
+                        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">CHF</span>
+                        <input type="text" id="calcPrice" value="1200000" oninput="formatAndCalc(this)" class="input input-bordered w-full pl-12 input-zkb text-lg font-mono">
+                    </div>
+                    <input type="range" id="calcPriceSlider" min="200000" max="5000000" step="50000" value="1200000" oninput="syncSlider('calcPrice', this.value)" class="slider-zkb w-full mt-2">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Eigenkapital</label>
+                    <div class="relative">
+                        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">CHF</span>
+                        <input type="text" id="calcEquity" value="300000" oninput="formatAndCalc(this)" class="input input-bordered w-full pl-12 input-zkb text-lg font-mono">
+                    </div>
+                    <input type="range" id="calcEquitySlider" min="0" max="3000000" step="10000" value="300000" oninput="syncSlider('calcEquity', this.value)" class="slider-zkb w-full mt-2">
+                    <div class="flex justify-between text-xs text-gray-400 mt-1">
+                        <span>Belehnung: <strong id="calcBelehnung">75.0%</strong></span>
+                        <span id="belehnungWarning" class="text-red-500 font-medium hidden">⚠️ Max. 80%!</span>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Hypothekenmodell</label>
+                    <select id="calcModel" onchange="calculate()" class="select select-bordered w-full input-zkb">
+                        <option value="fest">ZKB Festhypothek</option>
+                        <option value="start">ZKB Starthypothek (Erstfinanzierung)</option>
+                        <option value="umwelt">ZKB Umweltdarlehen</option>
+                        <option value="saron">ZKB Rollover-Hypothek (SARON)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Laufzeit: <strong id="calcLaufzeitLabel">10 Jahre</strong></label>
+                    <input type="range" id="calcLaufzeit" min="2" max="15" value="10" oninput="document.getElementById('calcLaufzeitLabel').textContent=this.value+' Jahre'; calculate();" class="slider-zkb w-full">
+                    <div class="flex justify-between text-xs text-gray-400"><span>2 J.</span><span>15 J.</span></div>
+                </div>
+
+                <div id="saronMargeDiv" class="hidden">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Individuelle Marge (SARON)</label>
+                    <input type="number" id="calcSaronMarge" value="1.35" step="0.01" min="0.5" max="2.5" onchange="calculate()" class="input input-bordered w-full input-zkb font-mono">
+                    <p class="text-xs text-gray-400 mt-1">Richtmarge: 1.350%. Effektive Marge je nach Bonität.</p>
+                </div>
+
+                <button onclick="calculate()" class="btn w-full text-white" style="background:var(--zkb-blue)">Berechnen</button>
+            </div>
+        </div>
+
+        <!-- Results Panel -->
+        <div class="lg:col-span-3 space-y-6">
+            <div class="bg-white rounded-2xl shadow-lg p-6">
+                <h3 class="font-bold text-gray-800 text-lg mb-4">📊 Berechnungsergebnis</h3>
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                    <div class="bg-blue-50 rounded-xl p-4 text-center">
+                        <p class="text-xs text-gray-500">Hypothekenbetrag</p>
+                        <p class="text-xl font-bold text-blue-800" id="resHypothek">CHF 900'000</p>
+                    </div>
+                    <div class="bg-blue-50 rounded-xl p-4 text-center">
+                        <p class="text-xs text-gray-500">Zinssatz</p>
+                        <p class="text-xl font-bold text-blue-800" id="resZins">2.010%</p>
+                    </div>
+                    <div class="bg-green-50 rounded-xl p-4 text-center">
+                        <p class="text-xs text-gray-500">Jährliche Zinskosten</p>
+                        <p class="text-xl font-bold text-green-700" id="resJahr">CHF 18'090</p>
+                    </div>
+                    <div class="bg-green-50 rounded-xl p-4 text-center">
+                        <p class="text-xs text-gray-500">Monatliche Zinskosten</p>
+                        <p class="text-xl font-bold text-green-700" id="resMonat">CHF 1'508</p>
+                    </div>
+                </div>
+
+                <!-- Detailed Breakdown -->
+                <div class="bg-gray-50 rounded-xl p-4">
+                    <h4 class="font-semibold text-sm text-gray-700 mb-3">Detaillierte Kostenaufstellung über die Laufzeit</h4>
+                    <div class="grid grid-cols-2 gap-3 text-sm">
+                        <div class="flex justify-between"><span class="text-gray-500">Gesamte Zinskosten</span><span class="font-bold" id="resTotal">CHF 180'900</span></div>
+                        <div class="flex justify-between"><span class="text-gray-500">Belehnung</span><span class="font-bold" id="resBelehnung">75.0%</span></div>
+                        <div class="flex justify-between"><span class="text-gray-500">1. Hypothek (bis 65%)</span><span class="font-bold" id="resHypo1">CHF 780'000</span></div>
+                        <div class="flex justify-between"><span class="text-gray-500">2. Hypothek (65–80%)</span><span class="font-bold" id="resHypo2">CHF 120'000</span></div>
+                    </div>
+                </div>
+
+                <!-- Starthypothek Detail -->
+                <div id="startDetail" class="hidden mt-4 bg-green-50 rounded-xl p-4">
+                    <h4 class="font-semibold text-sm text-green-800 mb-2">🌱 Starthypothek – Jährliche Zinsersparnis</h4>
+                    <div class="grid grid-cols-3 gap-3 text-sm">
+                        <div><span class="text-gray-500">1. Jahr (-0.50%)</span><br><strong id="startY1" class="text-green-700"></strong></div>
+                        <div><span class="text-gray-500">2. Jahr (-0.25%)</span><br><strong id="startY2" class="text-green-700"></strong></div>
+                        <div><span class="text-gray-500">3.–15. Jahr (-0.125%)</span><br><strong id="startY3" class="text-green-700"></strong></div>
+                    </div>
+                    <p class="text-xs text-green-600 mt-2">Gesamtersparnis vs. Festhypothek: <strong id="startSaving"></strong></p>
+                </div>
+            </div>
+
+            <!-- Chart -->
+            <div class="bg-white rounded-2xl shadow-lg p-6">
+                <h4 class="font-semibold text-gray-700 mb-3">Zinskosten über die Laufzeit</h4>
+                <canvas id="calcChart" height="200"></canvas>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ==================== SECTION 3: MODELLVERGLEICH ==================== -->
+<section id="section-comparison" class="hidden animate-in">
+    <div class="bg-white rounded-2xl shadow-lg p-6 mb-8">
+        <h3 class="font-bold text-gray-800 text-xl mb-2">⚖️ ZKB Hypothekenmodelle im Vergleich</h3>
+        <p class="text-gray-500 text-sm mb-6">Geben Sie Ihren Hypothekenbetrag ein, um die Kosten aller Modelle zu vergleichen.</p>
+        
+        <div class="flex flex-col md:flex-row gap-4 mb-6">
+            <div class="flex-1">
+                <label class="text-sm font-medium text-gray-700">Hypothekenbetrag (CHF)</label>
+                <input type="text" id="compAmount" value="800000" oninput="formatAndCompare(this)" class="input input-bordered w-full font-mono input-zkb mt-1">
+            </div>
+            <div class="flex-1">
+                <label class="text-sm font-medium text-gray-700">Laufzeit</label>
+                <select id="compLaufzeit" onchange="compareModels()" class="select select-bordered w-full input-zkb mt-1">
+                    <option value="2">2 Jahre</option><option value="3">3 Jahre</option><option value="4">4 Jahre</option>
+                    <option value="5">5 Jahre</option><option value="6">6 Jahre</option><option value="7">7 Jahre</option>
+                    <option value="8">8 Jahre</option><option value="9">9 Jahre</option><option value="10" selected>10 Jahre</option>
+                    <option value="11">11 Jahre</option><option value="12">12 Jahre</option><option value="13">13 Jahre</option>
+                    <option value="14">14 Jahre</option><option value="15">15 Jahre</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="table w-full text-sm">
+                <thead><tr class="bg-gray-50">
+                    <th>Modell</th><th class="text-right">Zinssatz</th><th class="text-right">Jährl. Kosten</th><th class="text-right">Monatl. Kosten</th><th class="text-right">Gesamtkosten</th><th class="text-right">Ersparnis vs. Fest</th>
+                </tr></thead>
+                <tbody id="compTableBody"></tbody>
+            </table>
+        </div>
+        <div class="mt-6"><canvas id="compChart" height="250"></canvas></div>
+    </div>
+
+    <!-- Market Comparison -->
+    <div class="bg-white rounded-2xl shadow-lg p-6">
+        <h3 class="font-bold text-gray-800 text-lg mb-4">🏦 ZKB vs. Markt – 10-Jahres-Festhypothek</h3>
+        <p class="text-gray-500 text-xs mb-4">Richtzinsen ausgewählter Anbieter (Stand: März 2026)</p>
+        <div class="overflow-x-auto">
+            <table class="table w-full text-sm">
+                <thead><tr class="bg-gray-50"><th>Anbieter</th><th class="text-right">10J. Zins</th><th class="text-right">Diff. zu ZKB</th><th>Bewertung</th></tr></thead>
+                <tbody id="marketTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+<!-- ==================== SECTION 4: PROGNOSE-TOOL ==================== -->
+<section id="section-forecast" class="hidden animate-in">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <div class="lg:col-span-1 bg-white rounded-2xl shadow-lg p-6">
+            <h3 class="font-bold text-gray-800 text-xl mb-4">🔮 Zinsprognose-Tool</h3>
+            <p class="text-gray-500 text-sm mb-6">Simulieren Sie verschiedene Zinsszenarien und deren Auswirkungen auf Ihre Hypothek.</p>
+
+            <div class="space-y-4">
+                <div>
+                    <label class="text-sm font-medium text-gray-700">Hypothekenbetrag (CHF)</label>
+                    <input type="text" id="foreAmount" value="900000" oninput="formatAndForecast(this)" class="input input-bordered w-full font-mono input-zkb mt-1">
+                </div>
+                <div>
+                    <label class="text-sm font-medium text-gray-700">Aktueller Zinssatz (%)</label>
+                    <input type="number" id="foreCurrentRate" value="2.01" step="0.01" class="input input-bordered w-full font-mono input-zkb mt-1" onchange="runForecast()">
+                </div>
+                <div>
+                    <label class="text-sm font-medium text-gray-700">Laufzeit (Jahre)</label>
+                    <input type="number" id="foreLaufzeit" value="10" min="1" max="30" class="input input-bordered w-full font-mono input-zkb mt-1" onchange="runForecast()">
+                </div>
+
+                <div class="divider text-xs text-gray-400">Szenario-Parameter</div>
+
+                <div>
+                    <label class="text-sm font-medium text-gray-700">SNB-Zinsänderung pro Jahr</label>
+                    <select id="foreScenario" onchange="runForecast()" class="select select-bordered w-full input-zkb mt-1">
+                        <option value="-0.25">Optimistisch: SNB senkt (-0.25%/J.)</option>
+                        <option value="0" selected>Basis: Zinsen stabil (±0%)</option>
+                        <option value="0.25">Moderat: Leichter Anstieg (+0.25%/J.)</option>
+                        <option value="0.50">Pessimistisch: Deutlicher Anstieg (+0.50%/J.)</option>
+                        <option value="custom">Benutzerdefiniert</option>
+                    </select>
+                </div>
+                <div id="customScenarioDiv" class="hidden">
+                    <label class="text-sm font-medium text-gray-700">Eigene Zinsänderung (%/Jahr)</label>
+                    <input type="number" id="foreCustomRate" value="0.1" step="0.05" class="input input-bordered w-full font-mono input-zkb mt-1" onchange="runForecast()">
+                </div>
+
+                <button onclick="runForecast()" class="btn w-full text-white" style="background:var(--zkb-blue)">Prognose berechnen</button>
+            </div>
+        </div>
+
+        <div class="lg:col-span-2 space-y-6">
+            <div class="bg-white rounded-2xl shadow-lg p-6">
+                <h4 class="font-semibold text-gray-700 mb-3">Zinsentwicklung – 4 Szenarien</h4>
+                <canvas id="foreChart" height="280"></canvas>
+            </div>
+            <div class="bg-white rounded-2xl shadow-lg p-6">
+                <h4 class="font-semibold text-gray-700 mb-4">Kosten-Prognose über die Laufzeit</h4>
+                <div class="overflow-x-auto">
+                    <table class="table w-full text-sm">
+                        <thead><tr class="bg-gray-50">
+                            <th>Jahr</th><th class="text-right">Optimistisch</th><th class="text-right">Basis</th><th class="text-right">Moderat</th><th class="text-right">Pessimistisch</th>
+                        </tr></thead>
+                        <tbody id="foreTableBody"></tbody>
+                    </table>
+                </div>
+                <div class="mt-4 grid grid-cols-2 md:grid-cols-4 gap-3" id="foreSummary"></div>
+            </div>
+
+            <!-- Market Context -->
+            <div class="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-2xl p-6">
+                <h4 class="font-semibold text-gray-800 mb-3">📈 Marktkontext & Einschätzung (März 2026)</h4>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                    <div>
+                        <p class="font-semibold text-gray-700 mb-2">SNB-Politik</p>
+                        <ul class="space-y-1 text-gray-600">
+                            <li>• Leitzins: <strong>0.00%</strong> (unverändert seit Dez. 2025)</li>
+                            <li>• Inflation im SNB-Zielband</li>
+                            <li>• Negativzinsen eher unwahrscheinlich</li>
+                            <li>• SARON nahe null bei ca. -0.046%</li>
+                        </ul>
+                    </div>
+                    <div>
+                        <p class="font-semibold text-gray-700 mb-2">Immobilienmarkt ZH</p>
+                        <ul class="space-y-1 text-gray-600">
+                            <li>• Eigenheimpreise 2026: <strong>+4.5%</strong> (ZKB-Prognose)</li>
+                            <li>• US-Zölle belasten Konjunktur</li>
+                            <li>• BIP Q3 2025: -0.5% (Seco)</li>
+                            <li>• 10J. Festhypothek stabil um 1.7–2.0%</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ==================== SECTION 5: TRAGBARKEIT ==================== -->
+<section id="section-tragbarkeit" class="hidden animate-in">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <div class="bg-white rounded-2xl shadow-lg p-6">
+            <h3 class="font-bold text-gray-800 text-xl mb-6">🏠 Tragbarkeitsrechner</h3>
+            <p class="text-gray-500 text-sm mb-4">Die kalkulatorischen Kosten dürfen max. <strong>33%</strong> des Bruttoeinkommens betragen.</p>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="text-sm font-medium text-gray-700">Bruttoeinkommen pro Jahr (CHF)</label>
+                    <input type="text" id="tragIncome" value="180000" oninput="formatAndTrag(this)" class="input input-bordered w-full font-mono input-zkb">
+                </div>
+                <div>
+                    <label class="text-sm font-medium text-gray-700">Kaufpreis Immobilie (CHF)</label>
+                    <input type="text" id="tragPrice" value="1200000" oninput="formatAndTrag(this)" class="input input-bordered w-full font-mono input-zkb">
+                </div>
+                <div>
+                    <label class="text-sm font-medium text-gray-700">Eigenkapital (CHF)</label>
+                    <input type="text" id="tragEquity" value="300000" oninput="formatAndTrag(this)" class="input input-bordered w-full font-mono input-zkb">
+                </div>
+                <div>
+                    <label class="text-sm font-medium text-gray-700">Kalkulatorischer Zinssatz</label>
+                    <div class="flex gap-2">
+                        <input type="number" id="tragKalkZins" value="5.0" step="0.1" class="input input-bordered flex-1 font-mono input-zkb" onchange="calcTragbarkeit()">
+                        <span class="flex items-center text-gray-500 text-sm">%</span>
+                    </div>
+                    <p class="text-xs text-gray-400 mt-1">Banken rechnen mit 4.5–5.0% kalkulatorischem Zins</p>
+                </div>
+                <div>
+                    <label class="text-sm font-medium text-gray-700">Nebenkosten (% des Kaufpreises)</label>
+                    <input type="number" id="tragNeben" value="1.0" step="0.1" class="input input-bordered w-full font-mono input-zkb" onchange="calcTragbarkeit()">
+                </div>
+                <div>
+                    <label class="text-sm font-medium text-gray-700">Amortisation (% der Hypothek / Jahr)</label>
+                    <input type="number" id="tragAmort" value="1.0" step="0.1" class="input input-bordered w-full font-mono input-zkb" onchange="calcTragbarkeit()">
+                </div>
+                <button onclick="calcTragbarkeit()" class="btn w-full text-white" style="background:var(--zkb-blue)">Tragbarkeit prüfen</button>
+            </div>
+        </div>
+
+        <div class="space-y-6">
+            <div class="bg-white rounded-2xl shadow-lg p-6">
+                <h4 class="font-semibold text-gray-700 mb-4">Ergebnis</h4>
+                <div id="tragResult" class="text-center py-8">
+                    <div id="tragGauge" class="text-6xl mb-4">🏠</div>
+                    <p id="tragVerdict" class="text-2xl font-bold mb-2">–</p>
+                    <p id="tragRatio" class="text-gray-500">–</p>
+                </div>
+                <div class="grid grid-cols-2 gap-4 mt-4">
+                    <div class="bg-gray-50 rounded-xl p-3 text-center">
+                        <p class="text-xs text-gray-500">Kalkulatorische Zinskosten</p>
+                        <p class="font-bold text-lg" id="tragZinskosten">–</p>
+                    </div>
+                    <div class="bg-gray-50 rounded-xl p-3 text-center">
+                        <p class="text-xs text-gray-500">Nebenkosten/Jahr</p>
+                        <p class="font-bold text-lg" id="tragNebenkosten">–</p>
+                    </div>
+                    <div class="bg-gray-50 rounded-xl p-3 text-center">
+                        <p class="text-xs text-gray-500">Amortisation/Jahr</p>
+                        <p class="font-bold text-lg" id="tragAmortKosten">–</p>
+                    </div>
+                    <div class="bg-gray-50 rounded-xl p-3 text-center">
+                        <p class="text-xs text-gray-500">Gesamtbelastung/Jahr</p>
+                        <p class="font-bold text-lg" id="tragGesamt">–</p>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-white rounded-2xl shadow-lg p-6">
+                <h4 class="font-semibold text-gray-700 mb-3">Maximale Immobilienfinanzierung</h4>
+                <p class="text-gray-500 text-sm mb-4">Basierend auf Ihrem Einkommen und 20% Eigenkapital:</p>
+                <div class="text-center">
+                    <p class="text-4xl font-bold text-blue-800" id="tragMaxImmo">–</p>
+                    <p class="text-gray-500 text-sm mt-1">maximaler Kaufpreis</p>
+                </div>
+                <canvas id="tragChart" height="200" class="mt-4"></canvas>
+            </div>
+        </div>
+    </div>
+</section>
+
+</main>
+
+<!-- FOOTER -->
+<footer class="bg-gray-800 text-gray-400 py-8 mt-12">
+    <div class="max-w-7xl mx-auto px-4 text-center text-sm">
+        <p class="mb-2">Daten basieren auf öffentlich verfügbaren Richtzinsen der ZKB (Stand: 23.03.2026).</p>
+        <p class="mb-2">Die effektiven Zinssätze können je nach Bonität, Belehnung und Objektart abweichen.</p>
+        <p>Quellen: <a href="https://www.zkb.ch/de/private/zinsen-preise.html" target="_blank" class="text-blue-400 hover:underline">zkb.ch</a> · 
+        <a href="https://www.vermoegenszentrum.ch/vergleiche/aktuelle-hypothekarzinsen-im-vergleich" target="_blank" class="text-blue-400 hover:underline">vermoegenszentrum.ch</a> · 
+        <a href="https://www.comparis.ch/hypotheken/hypothekarzinsen/hypothekarzinsen-prognose" target="_blank" class="text-blue-400 hover:underline">comparis.ch</a></p>
+        <p class="mt-4 text-gray-500">Dieses Tool dient ausschliesslich zu Informationszwecken und stellt keine Finanzberatung dar.</p>
+    </div>
+</footer>
+
+<script>
+// ========== DATA ==========
+const rates = {
+    fest:   {2:1.690,3:1.710,4:1.740,5:1.780,6:1.830,7:1.870,8:1.920,9:1.960,10:2.010,11:2.150,12:2.190,13:2.220,14:2.250,15:2.280},
+    start:  {2:1.315,3:1.418,4:1.490,5:1.555,6:1.622,7:1.674,8:1.733,9:1.779,10:1.835,11:1.980,12:2.023,13:2.057,14:2.089,15:2.122},
+    umwelt: {2:0.890,3:0.910,4:0.940,5:0.980,6:1.163,7:1.299,8:1.420,9:1.516,10:1.610,11:1.786,12:1.857,13:1.912,14:1.964,15:2.013}
+};
+
+const marketData = [
+    {name:"UBS key4", rate:1.45}, {name:"Hypomat", rate:1.48}, {name:"Mobiliar", rate:1.61},
+    {name:"Generali", rate:1.60}, {name:"Swissquote", rate:1.65}, {name:"BVK", rate:1.65},
+    {name:"PostFinance", rate:1.70}, {name:"Vaudoise", rate:1.61}, {name:"AEK Bank", rate:1.80},
+    {name:"Bank EKI", rate:1.75}, {name:"GLKB", rate:1.87}, {name:"ZugerKB", rate:1.89},
+    {name:"GRKB", rate:1.91}, {name:"APPKB", rate:1.80}, {name:"acrevis", rate:1.95},
+    {name:"Valiant", rate:1.97}, {name:"Migros Bank", rate:1.97}, {name:"Raiffeisen", rate:1.98},
+    {name:"Bank Cler", rate:1.99}, {name:"ZKB", rate:2.01}, {name:"LUKB", rate:2.02},
+    {name:"BCV", rate:2.05}, {name:"SGKB", rate:2.00}, {name:"Baloise", rate:2.00}
+].sort((a,b) => a.rate - b.rate);
+
+// ========== HELPERS ==========
+function fmt(n) { return n.toLocaleString('de-CH', {minimumFractionDigits:0, maximumFractionDigits:0}); }
+function fmtCHF(n) { return "CHF " + fmt(Math.round(n)); }
+function parseNum(s) { return parseFloat(String(s).replace(/['''`\s]/g, '').replace(',','.')) || 0; }
+
+function formatAndCalc(el) { calculate(); }
+function formatAndCompare(el) { compareModels(); }
+function formatAndForecast(el) { runForecast(); }
+function formatAndTrag(el) { calcTragbarkeit(); }
+
+function syncSlider(inputId, val) {
+    document.getElementById(inputId).value = parseInt(val);
+    calculate();
+}
+
+// ========== NAVIGATION ==========
+function showSection(name) {
+    document.querySelectorAll('[id^="section-"]').forEach(s => s.classList.add('hidden'));
+    document.querySelectorAll('[id^="tab-"]').forEach(t => t.classList.remove('tab-active'));
+    document.getElementById('section-' + name).classList.remove('hidden');
+    document.getElementById('tab-' + name).classList.add('tab-active');
+    if (name === 'comparison') compareModels();
+    if (name === 'forecast') runForecast();
+    if (name === 'tragbarkeit') calcTragbarkeit();
+}
+
+// ========== RATE TABLE ==========
+function buildRateTable() {
+    const tbody = document.getElementById('rateTableBody');
+    let html = '';
+    for (let y = 2; y <= 15; y++) {
+        const diff = (rates.start[y] - rates.fest[y]).toFixed(3);
+        html += '<tr>' +
+            '<td class="font-medium">' + y + ' Jahre</td>' +
+            '<td class="text-right font-mono">' + rates.fest[y].toFixed(3) + '%</td>' +
+            '<td class="text-right font-mono text-green-700">' + rates.start[y].toFixed(3) + '%</td>' +
+            '<td class="text-right font-mono text-emerald-700">' + rates.umwelt[y].toFixed(3) + '%</td>' +
+            '<td class="text-right font-mono text-blue-600">' + diff + '%</td>' +
+        '</tr>';
+    }
+    tbody.innerHTML = html;
+}
+
+// ========== CALCULATOR ==========
+let calcChartInstance = null;
+function calculate() {
+    const price = parseNum(document.getElementById('calcPrice').value);
+    const equity = parseNum(document.getElementById('calcEquity').value);
+    const model = document.getElementById('calcModel').value;
+    const laufzeit = parseInt(document.getElementById('calcLaufzeit').value);
+    const hyp = price - equity;
+    const belehnung = price > 0 ? (hyp / price * 100) : 0;
+
+    document.getElementById('calcBelehnung').textContent = belehnung.toFixed(1) + '%';
+    document.getElementById('belehnungWarning').classList.toggle('hidden', belehnung <= 80);
+    
+    document.getElementById('saronMargeDiv').classList.toggle('hidden', model !== 'saron');
+
+    let zins;
+    if (model === 'saron') {
+        const marge = parseFloat(document.getElementById('calcSaronMarge').value) || 1.35;
+        zins = -0.046 + marge;
+    } else {
+        zins = rates[model][laufzeit] || rates.fest[laufzeit];
+    }
+
+    const jahrKosten = hyp * zins / 100;
+    const monatKosten = jahrKosten / 12;
+    const totalKosten = jahrKosten * laufzeit;
+    const hypo1 = Math.min(hyp, price * 0.65);
+    const hypo2 = Math.max(0, hyp - hypo1);
+
+    document.getElementById('resHypothek').textContent = fmtCHF(hyp);
+    document.getElementById('resZins').textContent = zins.toFixed(3) + '%';
+    document.getElementById('resJahr').textContent = fmtCHF(jahrKosten);
+    document.getElementById('resMonat').textContent = fmtCHF(monatKosten);
+    document.getElementById('resTotal').textContent = fmtCHF(totalKosten);
+    document.getElementById('resBelehnung').textContent = belehnung.toFixed(1) + '%';
+    document.getElementById('resHypo1').textContent = fmtCHF(hypo1);
+    document.getElementById('resHypo2').textContent = fmtCHF(hypo2);
+
+    const startDiv = document.getElementById('startDetail');
+    if (model === 'start') {
+        const saving1 = hyp * 0.5 / 100;
+        const saving2 = hyp * 0.25 / 100;
+        const saving3 = hyp * 0.125 / 100;
+        const totalSaving = saving1 + saving2 + saving3 * Math.max(0, laufzeit - 2);
+        document.getElementById('startY1').textContent = fmtCHF(saving1);
+        document.getElementById('startY2').textContent = fmtCHF(saving2);
+        document.getElementById('startY3').textContent = fmtCHF(saving3) + '/J.';
+        document.getElementById('startSaving').textContent = fmtCHF(totalSaving);
+        startDiv.classList.remove('hidden');
+    } else {
+        startDiv.classList.add('hidden');
+    }
+
+    const labels = [];
+    const data = [];
+    let cumulative = 0;
+    for (let i = 1; i <= laufzeit; i++) {
+        labels.push('Jahr ' + i);
+        let yearRate = zins;
+        if (model === 'start') {
+            if (i === 1) yearRate = rates.fest[laufzeit] - 0.5;
+            else if (i === 2) yearRate = rates.fest[laufzeit] - 0.25;
+            else yearRate = rates.fest[laufzeit] - 0.125;
+        }
+        cumulative += hyp * yearRate / 100;
+        data.push(Math.round(cumulative));
+    }
+
+    if (calcChartInstance) calcChartInstance.destroy();
+    calcChartInstance = new Chart(document.getElementById('calcChart'), {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'Kumulative Zinskosten (CHF)',
+                data: data,
+                backgroundColor: 'rgba(0,59,126,0.6)',
+                borderColor: '#003B7E',
+                borderWidth: 1,
+                borderRadius: 4
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: { y: { ticks: { callback: function(v) { return fmtCHF(v); } } } }
+        }
+    });
+}
+
+// ========== COMPARISON ==========
+let compChartInstance = null;
+function compareModels() {
+    const amount = parseNum(document.getElementById('compAmount').value);
+    const laufzeit = parseInt(document.getElementById('compLaufzeit').value);
+    const tbody = document.getElementById('compTableBody');
+
+    const saronRate = -0.046 + 1.35;
+    const models = [
+        { name: 'Festhypothek', rate: rates.fest[laufzeit], color: '#003B7E', icon: '🏦' },
+        { name: 'Starthypothek', rate: rates.start[laufzeit], color: '#16A34A', icon: '🌱' },
+        { name: 'Umweltdarlehen', rate: rates.umwelt[laufzeit], color: '#059669', icon: '🌿' },
+        { name: 'SARON (geschätzt)', rate: saronRate, color: '#7C3AED', icon: '🔄' }
+    ];
+
+    const festTotal = amount * rates.fest[laufzeit] / 100 * laufzeit;
+    let html = '';
+    models.forEach(function(m) {
+        const annual = amount * m.rate / 100;
+        const monthly = annual / 12;
+        const total = annual * laufzeit;
+        const saving = total - festTotal;
+        const savingClass = saving < 0 ? 'text-green-600' : saving > 0 ? 'text-red-500' : '';
+        html += '<tr>' +
+            '<td>' + m.icon + ' <strong>' + m.name + '</strong></td>' +
+            '<td class="text-right font-mono">' + m.rate.toFixed(3) + '%</td>' +
+            '<td class="text-right font-mono">' + fmtCHF(annual) + '</td>' +
+            '<td class="text-right font-mono">' + fmtCHF(monthly) + '</td>' +
+            '<td class="text-right font-mono font-bold">' + fmtCHF(total) + '</td>' +
+            '<td class="text-right font-mono ' + savingClass + '">' + (saving === 0 ? '–' : fmtCHF(saving)) + '</td>' +
+        '</tr>';
+    });
+    tbody.innerHTML = html;
+
+    if (compChartInstance) compChartInstance.destroy();
+    compChartInstance = new Chart(document.getElementById('compChart'), {
+        type: 'bar',
+        data: {
+            labels: models.map(function(m) { return m.name; }),
+            datasets: [{
+                label: 'Gesamtkosten über ' + laufzeit + ' Jahre (CHF)',
+                data: models.map(function(m) { return Math.round(amount * m.rate / 100 * laufzeit); }),
+                backgroundColor: models.map(function(m) { return m.color + 'CC'; }),
+                borderColor: models.map(function(m) { return m.color; }),
+                borderWidth: 2,
+                borderRadius: 8
+            }]
+        },
+        options: {
+            responsive: true,
+            indexAxis: 'y',
+            plugins: { legend: { display: false } },
+            scales: { x: { ticks: { callback: function(v) { return fmtCHF(v); } } } }
+        }
+    });
+
+    // Market table
+    const zkbRate = rates.fest[10];
+    const mtbody = document.getElementById('marketTableBody');
+    let mhtml = '';
+    marketData.forEach(function(m) {
+        const diff = (m.rate - zkbRate).toFixed(2);
+        const diffNum = parseFloat(diff);
+        let pill, pillClass;
+        if (diffNum < -0.15) { pill = '🟢 Günstig'; pillClass = 'rate-best'; }
+        else if (diffNum < 0.05) { pill = '🟡 Mittel'; pillClass = 'rate-mid'; }
+        else { pill = '🔴 Teurer'; pillClass = 'rate-high'; }
+        const isZKB = m.name === 'ZKB';
+        mhtml += '<tr class="' + (isZKB ? 'bg-blue-50 font-bold' : '') + '">' +
+            '<td>' + m.name + '</td>' +
+            '<td class="text-right font-mono">' + m.rate.toFixed(2) + '%</td>' +
+            '<td class="text-right font-mono ' + (diffNum < 0 ? 'text-green-600' : diffNum > 0 ? 'text-red-500' : '') + '">' + (diffNum > 0 ? '+' : '') + diff + '%</td>' +
+            '<td><span class="rate-pill ' + pillClass + '">' + pill + '</span></td>' +
+        '</tr>';
+    });
+    mtbody.innerHTML = mhtml;
+}
+
+// ========== FORECAST ==========
+let foreChartInstance = null;
+function runForecast() {
+    const amount = parseNum(document.getElementById('foreAmount').value);
+    const currentRate = parseFloat(document.getElementById('foreCurrentRate').value) || 2.01;
+    const laufzeit = parseInt(document.getElementById('foreLaufzeit').value) || 10;
+    const scenario = document.getElementById('foreScenario').value;
+
+    document.getElementById('customScenarioDiv').classList.toggle('hidden', scenario !== 'custom');
+
+    const scenarios = [
+        { name: 'Optimistisch', delta: -0.25, color: '#16A34A' },
+        { name: 'Basis', delta: 0, color: '#0066CC' },
+        { name: 'Moderat', delta: 0.25, color: '#F59E0B' },
+        { name: 'Pessimistisch', delta: 0.50, color: '#DC2626' }
+    ];
+
+    const labels = [];
+    const datasets = scenarios.map(function(s) { return { label: s.name, data: [], borderColor: s.color, backgroundColor: s.color + '20', fill: false, tension: 0.3, borderWidth: 2 }; });
+    const tableRows = [];
+    const totals = [0, 0, 0, 0];
+
+    for (let y = 0; y <= laufzeit; y++) {
+        labels.push(y === 0 ? 'Heute' : 'Jahr ' + y);
+        const row = [y === 0 ? 'Heute' : y];
+        scenarios.forEach(function(s, i) {
+            const rate = Math.max(0, currentRate + s.delta * y);
+            datasets[i].data.push(rate);
+            if (y > 0) {
+                const cost = amount * rate / 100;
+                totals[i] += cost;
+                row.push(fmtCHF(cost));
+            } else {
+                row.push('–');
+            }
+        });
+        tableRows.push(row);
+    }
+
+    const tbody = document.getElementById('foreTableBody');
+    let html = '';
+    tableRows.forEach(function(r) {
+        html += '<tr>' +
+            '<td class="font-medium">' + r[0] + '</td>' +
+            '<td class="text-right font-mono text-green-700">' + r[1] + '</td>' +
+            '<td class="text-right font-mono text-blue-700">' + r[2] + '</td>' +
+            '<td class="text-right font-mono text-yellow-700">' + r[3] + '</td>' +
+            '<td class="text-right font-mono text-red-600">' + r[4] + '</td>' +
+        '</tr>';
+    });
+    html += '<tr class="font-bold bg-gray-50">' +
+        '<td>TOTAL</td>' +
+        '<td class="text-right text-green-700">' + fmtCHF(totals[0]) + '</td>' +
+        '<td class="text-right text-blue-700">' + fmtCHF(totals[1]) + '</td>' +
+        '<td class="text-right text-yellow-700">' + fmtCHF(totals[2]) + '</td>' +
+        '<td class="text-right text-red-600">' + fmtCHF(totals[3]) + '</td>' +
+    '</tr>';
+    tbody.innerHTML = html;
+
+    const summary = document.getElementById('foreSummary');
+    const colors = ['green', 'blue', 'yellow', 'red'];
+    let shtml = '';
+    scenarios.forEach(function(s, i) {
+        shtml += '<div class="bg-' + colors[i] + '-50 rounded-xl p-3 text-center">' +
+            '<p class="text-xs text-gray-500">' + s.name + '</p>' +
+            '<p class="font-bold text-lg">' + fmtCHF(totals[i]) + '</p>' +
+            '<p class="text-xs text-gray-400">' + fmtCHF(totals[i] / laufzeit) + '/J.</p>' +
+        '</div>';
+    });
+    summary.innerHTML = shtml;
+
+    if (foreChartInstance) foreChartInstance.destroy();
+    foreChartInstance = new Chart(document.getElementById('foreChart'), {
+        type: 'line',
+        data: { labels: labels, datasets: datasets },
+        options: {
+            responsive: true,
+            plugins: { legend: { position: 'top' } },
+            scales: {
+                y: { title: { display: true, text: 'Zinssatz (%)' }, ticks: { callback: function(v) { return v.toFixed(2) + '%'; } } }
+            }
+        }
+    });
+}
+
+// ========== TRAGBARKEIT ==========
+let tragChartInstance = null;
+function calcTragbarkeit() {
+    const income = parseNum(document.getElementById('tragIncome').value);
+    const price = parseNum(document.getElementById('tragPrice').value);
+    const equity = parseNum(document.getElementById('tragEquity').value);
+    const kalkZins = parseFloat(document.getElementById('tragKalkZins').value) || 5;
+    const nebenPct = parseFloat(document.getElementById('tragNeben').value) || 1;
+    const amortPct = parseFloat(document.getElementById('tragAmort').value) || 1;
+
+    const hyp = price - equity;
+    const zinsKosten = hyp * kalkZins / 100;
+    const nebenKosten = price * nebenPct / 100;
+    const amortKosten = hyp * amortPct / 100;
+    const gesamt = zinsKosten + nebenKosten + amortKosten;
+    const ratio = income > 0 ? (gesamt / income * 100) : 0;
+    const tragbar = ratio <= 33;
+
+    document.getElementById('tragZinskosten').textContent = fmtCHF(zinsKosten);
+    document.getElementById('tragNebenkosten').textContent = fmtCHF(nebenKosten);
+    document.getElementById('tragAmortKosten').textContent = fmtCHF(amortKosten);
+    document.getElementById('tragGesamt').textContent = fmtCHF(gesamt);
+
+    document.getElementById('tragGauge').textContent = tragbar ? '✅' : '❌';
+    document.getElementById('tragVerdict').textContent = tragbar ? 'Tragbar' : 'Nicht tragbar';
+    document.getElementById('tragVerdict').className = 'text-2xl font-bold mb-2 ' + (tragbar ? 'text-green-600' : 'text-red-600');
+    document.getElementById('tragRatio').textContent = 'Belastungsquote: ' + ratio.toFixed(1) + '% von max. 33.3%';
+
+    const maxBelastung = income * 0.333;
+    const factor = 0.8 * kalkZins / 100 + nebenPct / 100 + 0.8 * amortPct / 100;
+    const maxPrice = factor > 0 ? maxBelastung / factor : 0;
+    document.getElementById('tragMaxImmo').textContent = fmtCHF(maxPrice);
+
+    if (tragChartInstance) tragChartInstance.destroy();
+    tragChartInstance = new Chart(document.getElementById('tragChart'), {
+        type: 'doughnut',
+        data: {
+            labels: ['Kalk. Zinsen', 'Nebenkosten', 'Amortisation', 'Verfügbar'],
+            datasets: [{
+                data: [zinsKosten, nebenKosten, amortKosten, Math.max(0, income - gesamt)],
+                backgroundColor: ['#3B82F6', '#F59E0B', '#EF4444', '#D1D5DB'],
+                borderWidth: 0
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: { position: 'bottom', labels: { font: { size: 11 } } },
+                tooltip: { callbacks: { label: function(ctx) { return ctx.label + ': ' + fmtCHF(ctx.raw); } } }
+            }
+        }
+    });
+}
+
+// ========== INIT ==========
+buildRateTable();
+calculate();
+</script>
+</body>
+</html>
